@@ -518,35 +518,24 @@ loaded into memory
         // takes the first item of the resulting array, and then replaces any " "
         // with "".
         const as_array = arrayString.split(':');
-        const vers_line_1half = as_array[0].replace(' ', '');
-        // splits the previous string variable by "." into an array of strings.
-        const vers_line_1half_array = vers_line_1half.split('.');
+        // Per the LAS 2.0 spec, the part before the colon is "MNEM.UNIT DATA":
+        // MNEM ends at the first ".", UNIT starts immediately after that "."
+        // and ends at the first whitespace (so a space right after the "."
+        // means there is no unit), and DATA is everything after that.
+        const vers_line_1half = as_array[0];
+        const dot_idx = vers_line_1half.indexOf('.');
         // trimming this so I get "UWI" instead of "UWI    "
         // eslint-disable-next-line no-param-reassign
-        ver_info_obj['MNEM'] = vers_line_1half_array[0].trim();
-        const unit_and_data = vers_line_1half_array.slice(1, vers_line_1half_array.length);
-        let unit_and_data_str = '                        ';
-        if (unit_and_data.length > 1) {
-          // eslint-disable-next-line prefer-template
-          unit_and_data_str = unit_and_data[0].toString() + '.' + unit_and_data[1].toString();
-        }
+        ver_info_obj['MNEM'] = (dot_idx === -1 ? vers_line_1half : vers_line_1half.substring(0, dot_idx)).trim();
+        const unit_and_data_str = dot_idx === -1 ? '' : vers_line_1half.substring(dot_idx + 1);
         // This is an empty ver_info_obj, print a warning and return
-        else if (ver_info_obj['MNEM'] === '' && unit_and_data.length === 0) {
-          console.warn('WARNING: Metatdata line has no data: ', vers_line_1half_array);
+        if (ver_info_obj['MNEM'] === '' && unit_and_data_str.trim() === '') {
+          console.warn('WARNING: Metatdata line has no data: ', vers_line_1half);
           return ver_info_obj;
         }
-        else {
-          unit_and_data_str = unit_and_data.toString();
-        }
-
-        // Sometimes the unit_and_data_str are less that 5 chars
-        let last_idx = 5;
-        if ((unit_and_data_str.length - 1) < 5) {
-          last_idx = unit_and_data_str.length - 1;
-        }
-        // eslint-disable-next-line no-sequences
-        const unit = unit_and_data_str[0, last_idx].trim();
-        const data = unit_and_data_str.substring(5, unit_and_data_str.length).trim();
+        const unit_match = unit_and_data_str.match(/^\S*/);
+        const unit = unit_match[0];
+        const data = unit_and_data_str.substring(unit.length).trim();
         ver_info_obj['DATA'] = data;
         ver_info_obj['UNIT'] = unit;
 
